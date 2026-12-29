@@ -10,7 +10,7 @@
     { id:'gmax', name:'거다이맥스 포켓몬', color:'#99164f' }
   ];
   const byId = new Map(CARDS.map(card => [card.id,card]));
-  const state = { owned:new Set(), history:[], unownedOnly:false, query:'', category:'all', checkColor:'black', checkAlpha:0.64 };
+  const state = { owned:new Set(), history:[], filterMode:'all', query:'', category:'all', checkColor:'black', checkAlpha:0.64 };
   const $ = id => document.getElementById(id);
   const validIds = ids => new Set(ids.map(Number).filter(id=>Number.isInteger(id)&&byId.has(id)));
   function settings(data) {
@@ -40,7 +40,7 @@
   function filteredCards() {
     const q=state.query.toLowerCase().trim();
     return CARDS.filter(card => (state.category==='all'||card.category===state.category) &&
-      (!state.unownedOnly||!state.owned.has(card.id)) &&
+      (state.filterMode==='all'||state.owned.has(card.id)===(state.filterMode==='owned')) &&
       (!q || (card.name+' '+card.english+' '+card.variant+(card.variant.includes('색이 다른')?' 이로치 shiny':'')).toLowerCase().includes(q)));
   }
   function groups(cards) {
@@ -49,10 +49,12 @@
   function updateHeader(visibleCount) {
     const owned=state.owned.size,total=CARDS.length;
     $('progressText').textContent=`보유 ${owned} / ${total} · 미보유 ${total-owned} · 완성률 ${(owned*100/total).toFixed(1)}%`;
-    $('unownedBtn').textContent=state.unownedOnly?'전체 보기':'미보유만';
+    $('ownershipFilter').value=state.filterMode;
+    $('grid').dataset.filterMode=state.filterMode;
     const parts=[];
     if(state.category!=='all')parts.push(CATEGORIES.find(c=>c.id===state.category).name);
-    if(state.unownedOnly)parts.push('미보유 카드만 표시 중');
+    if(state.filterMode==='unowned')parts.push('미보유 카드만 표시 중');
+    if(state.filterMode==='owned')parts.push('보유 카드만 표시 중');
     if(state.query)parts.push(`검색 결과 ${visibleCount}개`);
     $('filterStatus').textContent=parts.join(' · ');$('filterStatus').hidden=!parts.length;
     document.querySelectorAll('[data-category].category-bar button,.category-bar button[data-category]').forEach(b=>{
@@ -71,7 +73,7 @@
         btn.className='card'+(owned?' owned':'');btn.dataset.id=card.id;
         btn.setAttribute('aria-label',`${card.name} · ${card.variant} · ${owned?'보유':'미보유'}`);btn.setAttribute('aria-pressed',String(owned));
         // Image is a separately cropped cell stored in a compact sprite atlas.
-        const img=document.createElement('img');img.src=card.image;img.alt=card.name+' '+card.variant;img.loading='lazy';img.draggable=false;
+        const img=document.createElement('img');img.src=card.preview||card.image;img.decoding="async";img.alt=card.name+' '+card.variant;img.loading='lazy';img.draggable=false;
         const [x,y,w,h]=card.crop,[aw,ah]=card.atlasSize;
         img.style.left=`${-x/w*100}%`;img.style.top=`${-y/h*100}%`;img.style.width=`${aw/w*100}%`;img.style.height=`${ah/h*100}%`;
         btn.append(img);frag.append(btn);
@@ -86,7 +88,7 @@
     state.history.push({id,wasOwned});save();render();
   }
   $('grid').addEventListener('click',e=>{const card=e.target.closest('.card');if(card)toggle(Number(card.dataset.id));});
-  $('unownedBtn').addEventListener('click',()=>{state.unownedOnly=!state.unownedOnly;render();window.scrollTo({top:0,behavior:'smooth'});});
+  $('ownershipFilter').addEventListener('change',e=>{state.filterMode=e.target.value;render();window.scrollTo({top:0,behavior:'smooth'});});
   $('searchInput').addEventListener('input',e=>{state.query=e.target.value;render();});
   document.querySelectorAll('.category-bar button').forEach(btn=>btn.addEventListener('click',()=>{state.category=btn.dataset.category;render();window.scrollTo({top:0,behavior:'smooth'});}));
   $('undoBtn').addEventListener('click',()=>{
@@ -136,7 +138,7 @@
     const cards=filteredCards();if(!cards.length){alert('저장할 카드가 없습니다.');return;}
     const grouped=groups(cards),button=$('saveImageBtn'),oldText=button.textContent;
     // Snapshot controls and checked IDs before asynchronously loading images.
-    const owned=new Set(state.owned),variant=state.category,query=state.query,unownedOnly=state.unownedOnly,alpha=state.checkAlpha,rgb=overlayRgb();
+    const owned=new Set(state.owned),variant=state.category,query=state.query,filterMode=state.filterMode,alpha=state.checkAlpha,rgb=overlayRgb();
     button.disabled=true;button.textContent='이미지 만드는 중...';
     try {
       const cols=10,w=134,h=158,gap=6,margin=16,headerH=112,sectionH=40;
@@ -147,7 +149,7 @@
       ctx.fillStyle='#08131e';ctx.fillRect(0,0,width,height);ctx.fillStyle='#122536';ctx.fillRect(0,0,width,headerH);
       ctx.textBaseline='top';ctx.fillStyle='#fff';ctx.font='900 33px system-ui, sans-serif';ctx.fillText('전설 포켓몬 도감',margin,12);
       ctx.fillStyle='#d6e0e8';ctx.font='700 23px system-ui, sans-serif';ctx.fillText(`보유 ${owned.size} / ${CARDS.length} · 미보유 ${CARDS.length-owned.size} · 완성률 ${(owned.size*100/CARDS.length).toFixed(1)}%`,margin,52);
-      ctx.font='600 18px system-ui, sans-serif';ctx.fillStyle='#9aabba';ctx.fillText([unownedOnly?'미보유만':'전체 보유 현황',query?'검색: '+query:'',`표시 ${cards.length}개`].filter(Boolean).join(' · '),margin,83);
+      ctx.font='600 18px system-ui, sans-serif';ctx.fillStyle='#9aabba';ctx.fillText([filterMode==='owned'?'보유 카드만':filterMode==='unowned'?'미보유만':'전체 보유 현황',query?'검색: '+query:'',`표시 ${cards.length}개`].filter(Boolean).join(' · '),margin,83);
       let activeSource=null, activeImage=null;
       let sy=headerH+margin;
       for(const group of grouped) {
@@ -160,13 +162,13 @@
           const x=margin+i%cols*(w+gap),y=sy+Math.floor(i/cols)*(h+gap);
           ctx.save();roundedRect(ctx,x,y,w,h,8);ctx.clip();
           ctx.drawImage(activeImage,...card.crop,x,y,w,h);
-          if(owned.has(card.id)){ctx.fillStyle=`rgba(${rgb.join(',')},${alpha})`;ctx.fillRect(x,y,w,h);}
+          if(filterMode!=='owned'&&owned.has(card.id)){ctx.fillStyle=`rgba(${rgb.join(',')},${alpha})`;ctx.fillRect(x,y,w,h);}
           ctx.restore();
         }
         sy+=Math.ceil(group.cards.length/cols)*(h+gap);
       }
       const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw new Error('PNG failed');
-      download(blob,`legendary-dex-${variant}-${unownedOnly?'unowned':'all'}-${date()}.png`);
+      download(blob,`legendary-dex-${variant}-${filterMode}-${date()}.png`);
     }catch(err){console.error(err);alert('현재 목록 이미지를 저장하지 못했습니다. 새로고침 후 다시 시도해 주세요.');}
     finally{button.disabled=false;button.textContent=oldText;}
   });

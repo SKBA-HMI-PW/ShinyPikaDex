@@ -48,3 +48,6 @@
   color:#9fb1bf;
   font-size:12px;
 }
+
+.ownership-select{width:100%;padding:0 6px;text-align:center;cursor:pointer;font:800 16px system-ui,sans-serif}.ownership-select:focus-visible{outline:3px solid #f2cf41;outline-offset:2px}#grid[data-filter-mode="owned"] .card.owned::after{display:none}
+@media(max-width:620px){.ownership-select{font-size:14px;padding:0 3px}}

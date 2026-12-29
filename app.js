@@ -1,6 +1,6 @@
 (() => {
   const STORAGE_KEY = 'pikachu-shiny-dex-web-v1';
-  const state = { owned: new Set(), history: [], unownedOnly: false, query: '', checkColor: 'black', checkAlpha: 0.64 };
+  const state = { owned: new Set(), history: [], filterMode: 'all', query: '', checkColor: 'black', checkAlpha: 0.64 };
   const $ = id => document.getElementById(id);
   const grid = $('grid');
 
@@ -42,15 +42,17 @@
   }
   function filteredCards() {
     const q = state.query.trim().toLowerCase();
-    return CARDS.filter(card => (!state.unownedOnly || !state.owned.has(card.id)) && (!q || card.name.toLowerCase().includes(q)));
+    return CARDS.filter(card => (state.filterMode === 'all' || state.owned.has(card.id) === (state.filterMode === 'owned')) && (!q || card.name.toLowerCase().includes(q)));
   }
   function updateHeader(visibleCount) {
     const owned = state.owned.size, total = CARDS.length, unowned = total-owned;
     $('progressText').textContent = `보유 ${owned} / ${total} · 미보유 ${unowned} · 완성률 ${(owned*100/total).toFixed(1)}%`;
-    $('unownedBtn').textContent = state.unownedOnly ? '전체 보기' : '미보유만';
+    $('ownershipFilter').value = state.filterMode;
+    grid.dataset.filterMode = state.filterMode;
     const status = $('filterStatus');
     const parts=[];
-    if (state.unownedOnly) parts.push('미보유 카드만 표시 중');
+    if (state.filterMode === 'unowned') parts.push('미보유 카드만 표시 중');
+    if (state.filterMode === 'owned') parts.push('보유 카드만 표시 중');
     if (state.query) parts.push(`검색 결과 ${visibleCount}개`);
     status.textContent=parts.join(' · '); status.hidden=!parts.length;
   }
@@ -71,7 +73,7 @@
     state.history.push({id,wasOwned}); save(); render();
   }
   grid.addEventListener('click', e => { const card=e.target.closest('.card'); if(card) toggle(Number(card.dataset.id)); });
-  $('unownedBtn').addEventListener('click',()=>{state.unownedOnly=!state.unownedOnly;render();window.scrollTo({top:0,behavior:'smooth'});});
+  $('ownershipFilter').addEventListener('change',e=>{state.filterMode=e.target.value;render();window.scrollTo({top:0,behavior:'smooth'});});
   $('searchInput').addEventListener('input',e=>{state.query=e.target.value;render();});
   $('undoBtn').addEventListener('click',()=>{const last=state.history.pop();if(!last)return;last.wasOwned?state.owned.add(last.id):state.owned.delete(last.id);save();render();});
   $('resetBtn').addEventListener('click',()=>$('confirmDialog').showModal());
@@ -128,6 +130,7 @@
 
     const button = $('saveImageBtn');
     const oldText = button.textContent;
+    const filterMode=state.filterMode, query=state.query, ownedIds=new Set(state.owned), alpha=state.checkAlpha, rgb=overlayRgb();
     button.disabled = true;
     button.textContent = '이미지 만드는 중...';
 
@@ -152,7 +155,7 @@
       ctx.fillStyle = '#122536';
       ctx.fillRect(0, 0, width, headerH);
 
-      const owned = state.owned.size;
+      const owned = ownedIds.size;
       const total = CARDS.length;
       const unowned = total - owned;
       const progress = (owned * 100 / total).toFixed(1);
@@ -167,8 +170,9 @@
       ctx.fillText(`보유 ${owned} / ${total} · 미보유 ${unowned} · 완성률 ${progress}%`, margin, 68);
 
       const statusParts = [];
-      if (state.unownedOnly) statusParts.push('미보유 카드만');
-      if (state.query) statusParts.push(`검색: ${state.query}`);
+      if (filterMode === 'unowned') statusParts.push('미보유 카드만');
+      if (filterMode === 'owned') statusParts.push('보유 카드만');
+      if (query) statusParts.push(`검색: ${query}`);
       statusParts.push(`표시 ${cards.length}개`);
       ctx.fillStyle = '#9aabba';
       ctx.font = '600 20px system-ui, -apple-system, Segoe UI, sans-serif';
@@ -187,9 +191,9 @@
         roundedRect(ctx, x, y, cardW, cardH, 13);
         ctx.clip();
         ctx.drawImage(img, 6, 36, 188, 258, x, y, cardW, cardH);
-        if (state.owned.has(card.id)) {
-          const [or,og,ob] = overlayRgb();
-          ctx.fillStyle = `rgba(${or},${og},${ob},${state.checkAlpha})`;
+        if (filterMode !== 'owned' && ownedIds.has(card.id)) {
+          const [or,og,ob] = rgb;
+          ctx.fillStyle = `rgba(${or},${og},${ob},${alpha})`;
           roundedRect(ctx, x, y, cardW, cardH, 13);
           ctx.fill();
         }
@@ -200,7 +204,7 @@
       if (!blob) throw new Error('PNG 생성 실패');
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      const mode = state.unownedOnly ? 'unowned' : (state.query ? 'search' : 'all');
+      const mode = filterMode === 'all' && query ? 'search' : filterMode;
       a.href = url;
       a.download = `pikachu-shiny-dex-${mode}-${new Date().toISOString().slice(0,10)}.png`;
       document.body.appendChild(a);

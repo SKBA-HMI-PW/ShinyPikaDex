@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#122536">
   <title>전설 포켓몬 도감</title>
   
-  <link rel="stylesheet" href="style.css?v=1.17">
+  <link rel="stylesheet" href="style.css?v=2.3">
   <link rel="stylesheet" href="tabs.css?v=2.0">
   <link rel="stylesheet" href="legendary.css?v=2.0">
 </head>
@@ -18,7 +18,11 @@
         <p id="progressText">보유 0 / 217 · 미보유 217 · 완성률 0.0%</p>
         <p id="filterStatus" class="sub-status" hidden></p>
       </div>
-      <button id="unownedBtn" class="header-btn" type="button">미보유만</button>
+      <select id="ownershipFilter" class="header-btn ownership-select" aria-label="보유 상태 필터">
+        <option value="all">전체 보기</option>
+        <option value="unowned">미보유만</option>
+        <option value="owned">보유만</option>
+      </select>
       <button id="menuBtn" class="icon-btn" type="button" aria-label="메뉴">⚙</button>
     </header>
 
@@ -92,7 +96,7 @@
     <div class="settings-popup-note">설정은 자동 저장됩니다.</div>
   </div>
 
-  <script src="legendary-data.js?v=2.2"></script>
-  <script src="legendary-app.js?v=2.2"></script>
+  <script src="legendary-data.js?v=2.3"></script>
+  <script src="legendary-app.js?v=2.3"></script>
 </body>
 </html>
