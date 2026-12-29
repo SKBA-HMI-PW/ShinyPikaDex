@@ -190,14 +190,10 @@
         if (state.owned.has(card.id)) {
           const [or,og,ob] = overlayRgb();
           ctx.fillStyle = `rgba(${or},${og},${ob},${state.checkAlpha})`;
-          ctx.fillRect(x, y, cardW, cardH);
+          roundedRect(ctx, x + cardW * 0.03, y + cardH * 0.1084, cardW * 0.94, cardH * 0.7771, cardW * 0.065);
+          ctx.fill();
         }
         ctx.restore();
-
-        ctx.strokeStyle = '#dbe4e9';
-        ctx.lineWidth = 2;
-        roundedRect(ctx, x, y, cardW, cardH, 12);
-        ctx.stroke();
       }
 
       const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
