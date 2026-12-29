@@ -503,6 +503,25 @@ window.CARDS = [
   "id": 100,
   "name": "Hanbok♀",
   "image": "assets/cards/100.webp"
-}
-    
+},
+  {
+    "id": 101,
+    "name": "Elio’s Cap",
+    "image": "assets/cards/101.webp"
+  },
+  {
+    "id": 102,
+    "name": "Selene’s Beanie",
+    "image": "assets/cards/102.webp"
+  },
+  {
+    "id": 103,
+    "name": "Elio’s Hat",
+    "image": "assets/cards/103.webp"
+  },
+  {
+    "id": 104,
+    "name": "Selene’s Hat",
+    "image": "assets/cards/104.webp"
+  }
 ];
