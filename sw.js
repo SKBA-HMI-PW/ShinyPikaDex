@@ -1,5 +1,5 @@
-const CACHE='pikachu-dex-v2.3-ownership-filter';
-const CORE=["./","./index.html","./legendary.html","./style.css?v=2.3","./tabs.css?v=2.0","./legendary.css?v=2.0","./app.js?v=2.3","./data.js?v=1.17","./legendary-app.js?v=2.3","./legendary-data.js?v=2.3","./manifest.webmanifest"];
+const CACHE='pikachu-dex-v2.4-legendary-forms';
+const CORE=["./","./index.html","./legendary.html","./style.css?v=2.3","./tabs.css?v=2.0","./legendary.css?v=2.0","./app.js?v=2.3","./data.js?v=1.17","./legendary-app.js?v=2.3","./legendary-data.js?v=2.4","./manifest.webmanifest"];
 const LEGENDARY_ASSETS='pikachu-dex-legendary-v5-assets';
 const isLegendaryAsset=url=>/\/assets\/legendary-(?:v5|preview-v5)\//.test(new URL(url).pathname);
 self.addEventListener('install',event=>event.waitUntil((async()=>{
