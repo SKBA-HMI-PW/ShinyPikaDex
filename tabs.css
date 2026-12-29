@@ -1,0 +1,4 @@
+.dex-tabs{display:flex;gap:5px;align-items:end;padding:6px 12px 0;background:#08131e;border-bottom:1px solid #345266;overflow:auto}
+.dex-tabs a{color:#a9bdc9;text-decoration:none;background:#1c3243;border:1px solid #345266;border-bottom:0;border-radius:9px 9px 0 0;padding:10px 15px;font-weight:800;font-size:clamp(12px,3vw,15px);white-space:nowrap;min-width:0}
+.dex-tabs a[aria-current="page"]{background:#263e50;color:#fff;border-color:#577185;box-shadow:inset 0 3px #f2cf41}
+.dex-tabs a:focus-visible{outline:2px solid #f2cf41;outline-offset:-3px}

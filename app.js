@@ -222,7 +222,7 @@
     const file=e.target.files[0]; if(!file)return;
     try{
       const data=JSON.parse(await file.text());
-      if(!Array.isArray(data.owned)) throw new Error('invalid');
+      if(!Array.isArray(data.owned) || data.app === 'Legendary Pokemon Dex Web') throw new Error('invalid');
       const imported=new Set(data.owned.map(Number).filter(id=>Number.isInteger(id)&&id>=0&&id<CARDS.length));
       if(!confirm(`백업에서 ${imported.size}개의 보유 기록을 불러옵니다. 현재 기록을 교체할까요?`)) return;
       state.owned=imported;
