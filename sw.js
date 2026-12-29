@@ -1,4 +1,4 @@
-const CACHE='pikachu-dex-v2.0-independent-legendary';
+const CACHE='pikachu-dex-v2.1-legendary-png';
 const CORE=["./","./index.html","./legendary.html","./style.css?v=1.17","./tabs.css?v=2.0","./legendary.css?v=2.0","./app.js?v=2.0","./data.js?v=1.17","./legendary-app.js?v=2.0","./legendary-data.js?v=2.0","./manifest.webmanifest","./assets/legendary/gmax-1.webp","./assets/legendary/legendary-1.webp","./assets/legendary/legendary-2.webp","./assets/legendary/legendary-3.webp","./assets/legendary/legendary-4.webp","./assets/legendary/legendary-5.webp","./assets/legendary/ultra-1.webp"];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(CACHE);
