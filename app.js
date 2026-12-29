@@ -133,8 +133,8 @@
 
     try {
       const cols = 7;
-      const cardW = 200;
-      const cardH = 332;
+      const cardW = 188;
+      const cardH = 258;
       const gap = 12;
       const margin = 24;
       const headerH = 132;
@@ -184,13 +184,13 @@
         const img = loaded[i];
 
         ctx.save();
-        roundedRect(ctx, x, y, cardW, cardH, 12);
+        roundedRect(ctx, x, y, cardW, cardH, 13);
         ctx.clip();
-        ctx.drawImage(img, x, y, cardW, cardH);
+        ctx.drawImage(img, 6, 36, 188, 258, x, y, cardW, cardH);
         if (state.owned.has(card.id)) {
           const [or,og,ob] = overlayRgb();
           ctx.fillStyle = `rgba(${or},${og},${ob},${state.checkAlpha})`;
-          roundedRect(ctx, x + cardW * 0.03, y + cardH * 0.1084, cardW * 0.94, cardH * 0.7771, cardW * 0.065);
+          roundedRect(ctx, x, y, cardW, cardH, 13);
           ctx.fill();
         }
         ctx.restore();

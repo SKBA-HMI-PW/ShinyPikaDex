@@ -1,5 +1,5 @@
-const CACHE='pikachu-dex-v1.16-fresh-assets';
-const CORE=['./','./index.html','./style.css?v=1.16','./app.js?v=1.16','./data.js?v=1.16','./manifest.webmanifest'];
+const CACHE='pikachu-dex-v1.17-trim-card-margins';
+const CORE=['./','./index.html','./style.css?v=1.17','./app.js?v=1.17','./data.js?v=1.17','./manifest.webmanifest'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(CACHE);
   await cache.addAll(CORE.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'})));
