@@ -1,5 +1,28 @@
-const CACHE='pikachu-dex-v1.15-name-only';
-const CORE=['./','./index.html','./style.css','./app.js','./data.js','./manifest.webmanifest'];
-self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE))));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k))))));
-self.addEventListener('fetch',e=>e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(resp=>{const copy=resp.clone();caches.open(CACHE).then(c=>c.put(e.request,copy));return resp;}))));
+const CACHE='pikachu-dex-v1.16-fresh-assets';
+const CORE=['./','./index.html','./style.css?v=1.16','./app.js?v=1.16','./data.js?v=1.16','./manifest.webmanifest'];
+self.addEventListener('install',event=>event.waitUntil((async()=>{
+  const cache=await caches.open(CACHE);
+  await cache.addAll(CORE.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'})));
+  await self.skipWaiting();
+})()));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+  const keys=await caches.keys();
+  await Promise.all(keys.filter(key=>key.startsWith('pikachu-dex-')&&key!==CACHE).map(key=>caches.delete(key)));
+  await self.clients.claim();
+})()));
+self.addEventListener('fetch',event=>{
+  const request=event.request;
+  if(request.method!=='GET'||!request.url.startsWith(self.registration.scope)) return;
+  event.respondWith((async()=>{
+    const cache=await caches.open(CACHE);
+    if(request.mode==='navigate'){
+      try{const response=await fetch(request,{cache:'no-cache'});if(response.ok)await cache.put(request,response.clone());return response;}
+      catch(error){return await cache.match(request)||await cache.match(new URL('./index.html',self.registration.scope).href)||Response.error();}
+    }
+    const cached=await cache.match(request);
+    if(cached)return cached;
+    const response=await fetch(request,{cache:'reload'});
+    if(response.ok)await cache.put(request,response.clone());
+    return response;
+  })());
+});
