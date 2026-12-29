@@ -128,7 +128,7 @@
   document.querySelectorAll('.alpha-btn').forEach(btn=>btn.addEventListener('click',()=>{state.checkAlpha=Number(btn.dataset.alpha);save();applyCheckStyle();}));
   function download(blob,filename) {
     const url=URL.createObjectURL(blob),a=document.createElement('a');
-    a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
   }
   const date=()=>new Date().toISOString().slice(0,10);
   $('exportBtn').addEventListener('click',()=>{
@@ -149,8 +149,20 @@
     } catch(_) { alert('전설 도감 백업 파일만 불러올 수 있습니다. 피카츄 백업은 피카츄 페이지에서 불러오세요.'); }
     finally { e.target.value=''; }
   });
-  function loadImage(src) {
-    return new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=reject;image.src=src;});
+  function loadImage(src, timeout=12000) {
+    return new Promise((resolve,reject)=>{
+      const image=new Image();
+      const finish=(error)=>{clearTimeout(timer);image.onload=null;image.onerror=null;if(error){image.removeAttribute('src');reject(error);}else resolve(image);};
+      const timer=setTimeout(()=>finish(new Error('Image timeout: '+src)),timeout);
+      image.onload=()=>finish();image.onerror=()=>finish(new Error('Image failed: '+src));image.src=src;
+    });
+  }
+  function pngBlob(canvas) {
+    return new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(new Error('PNG encoding timed out')),30000);
+      try{canvas.toBlob(blob=>{clearTimeout(timer);blob?resolve(blob):reject(new Error('PNG failed'));},'image/png');}
+      catch(error){clearTimeout(timer);reject(error);}
+    });
   }
   function roundedRect(ctx,x,y,w,h,r) {
     ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();
@@ -171,25 +183,60 @@
       ctx.textBaseline='top';ctx.fillStyle='#fff';ctx.font='900 33px system-ui, sans-serif';ctx.fillText('전설 포켓몬 도감',margin,12);
       ctx.fillStyle='#d6e0e8';ctx.font='700 23px system-ui, sans-serif';ctx.fillText(`보유 ${owned.size} / ${CARDS.length} · 미보유 ${CARDS.length-owned.size} · 완성률 ${(owned.size*100/CARDS.length).toFixed(1)}%`,margin,52);
       ctx.font='600 18px system-ui, sans-serif';ctx.fillStyle='#9aabba';ctx.fillText([filterMode==='owned'?'보유 카드만':filterMode==='unowned'?'미보유만':'전체 보유 현황',query?'검색: '+query:'',`표시 ${cards.length}개`].filter(Boolean).join(' · '),margin,83);
-      let activeSource=null, activeImage=null;
+      // Batch by original atlas, not card order. Keep only four decoded atlases in flight.
+      const jobs=new Map();
       let sy=headerH+margin;
       for(const group of grouped) {
         ctx.fillStyle=group.color;roundedRect(ctx,margin,sy,width-margin*2,30,5);ctx.fill();
         ctx.font='700 20px system-ui,sans-serif';ctx.fillStyle='#fff';ctx.fillText(`${group.name} · 보유 ${group.all.filter(c=>owned.has(c.id)).length} / ${group.all.length}`,margin+10,sy+3);
         sy+=sectionH;
         for(let i=0;i<group.cards.length;i++){
-          const card=group.cards[i];
-          if(activeSource!==card.image){activeImage=await loadImage(card.image);activeSource=card.image;}
-          const x=margin+i%cols*(w+gap),y=sy+Math.floor(i/cols)*(h+gap);
-          ctx.save();roundedRect(ctx,x,y,w,h,8);ctx.clip();
-          ctx.drawImage(activeImage,...card.crop,x,y,w,h);
-          if(filterMode!=='owned'&&owned.has(card.id)){ctx.fillStyle=`rgba(${rgb.join(',')},${alpha})`;ctx.fillRect(x,y,w,h);}
-          ctx.restore();
+          const card=group.cards[i],x=margin+i%cols*(w+gap),y=sy+Math.floor(i/cols)*(h+gap);
+          if(!jobs.has(card.image)) jobs.set(card.image,[]);
+          jobs.get(card.image).push({card,x,y});
         }
         sy+=Math.ceil(group.cards.length/cols)*(h+gap);
       }
-      const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw new Error('PNG failed');
+      const queue=[...jobs.entries()];let next=0,drawn=0,fallbacks=0,failure=null;
+      button.textContent=`이미지 준비 중... 0 / ${cards.length}`;
+      async function worker(){
+        while(!failure&&next<queue.length){
+          const [source,placements]=queue[next++];
+          try{
+            let image;
+            try{image=await loadImage(source,10000);}
+            catch(error){
+              // Preserve the save operation on a slow connection. Use the original lossless
+              // preview (228×268 per card, larger than the 134×158 output) when possible.
+              const preview=placements[0].card.preview;
+              if(!preview)throw error;
+              const lossless=preview.replace('/fast-','/');
+              try{image=await loadImage(lossless,6000);}
+              catch(_){image=await loadImage(preview,8000);}
+              fallbacks++;
+            }
+            if(failure)return;
+            for(const {card,x,y} of placements){
+              const sx=image.naturalWidth/card.atlasSize[0],sy=image.naturalHeight/card.atlasSize[1];
+              const [cx,cy,cw,ch]=card.crop;
+              ctx.save();roundedRect(ctx,x,y,w,h,8);ctx.clip();
+              ctx.drawImage(image,cx*sx,cy*sy,cw*sx,ch*sy,x,y,w,h);
+              if(filterMode!=='owned'&&owned.has(card.id)){ctx.fillStyle=`rgba(${rgb.join(',')},${alpha})`;ctx.fillRect(x,y,w,h);}
+              ctx.restore();
+              drawn++;
+            }
+            button.textContent=`이미지 준비 중... ${drawn} / ${cards.length}`;
+            await new Promise(resolve=>setTimeout(resolve,0));
+          }catch(error){failure=error;}
+        }
+      }
+      await Promise.all(Array.from({length:Math.min(4,queue.length)},()=>worker()));
+      if(failure)throw failure;
+      if(drawn!==cards.length)throw new Error('Incomplete export');
+      button.textContent='PNG 파일 생성 중...';
+      const blob=await pngBlob(canvas);
       download(blob,`legendary-dex-${variant}-${filterMode}-${date()}.png`);
+      if(fallbacks)console.info('Export used preview fallback for '+fallbacks+' atlas files');
     }catch(err){console.error(err);alert('현재 목록 이미지를 저장하지 못했습니다. 새로고침 후 다시 시도해 주세요.');}
     finally{button.disabled=false;button.textContent=oldText;}
   });
