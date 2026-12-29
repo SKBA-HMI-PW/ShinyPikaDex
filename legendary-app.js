@@ -148,19 +148,21 @@
       ctx.textBaseline='top';ctx.fillStyle='#fff';ctx.font='900 33px system-ui, sans-serif';ctx.fillText('전설 포켓몬 도감',margin,12);
       ctx.fillStyle='#d6e0e8';ctx.font='700 23px system-ui, sans-serif';ctx.fillText(`보유 ${owned.size} / ${CARDS.length} · 미보유 ${CARDS.length-owned.size} · 완성률 ${(owned.size*100/CARDS.length).toFixed(1)}%`,margin,52);
       ctx.font='600 18px system-ui, sans-serif';ctx.fillStyle='#9aabba';ctx.fillText([unownedOnly?'미보유만':'전체 보유 현황',query?'검색: '+query:'',`표시 ${cards.length}개`].filter(Boolean).join(' · '),margin,83);
-      const sources=[...new Set(cards.map(c=>c.image))],images=new Map(await Promise.all(sources.map(async src=>[src,await loadImage(src)])));
+      let activeSource=null, activeImage=null;
       let sy=headerH+margin;
       for(const group of grouped) {
         ctx.fillStyle=group.color;roundedRect(ctx,margin,sy,width-margin*2,30,5);ctx.fill();
         ctx.font='700 20px system-ui,sans-serif';ctx.fillStyle='#fff';ctx.fillText(`${group.name} · 보유 ${group.all.filter(c=>owned.has(c.id)).length} / ${group.all.length}`,margin+10,sy+3);
         sy+=sectionH;
-        group.cards.forEach((card,i)=>{
+        for(let i=0;i<group.cards.length;i++){
+          const card=group.cards[i];
+          if(activeSource!==card.image){activeImage=await loadImage(card.image);activeSource=card.image;}
           const x=margin+i%cols*(w+gap),y=sy+Math.floor(i/cols)*(h+gap);
           ctx.save();roundedRect(ctx,x,y,w,h,8);ctx.clip();
-          ctx.drawImage(images.get(card.image),...card.crop,x,y,w,h);
+          ctx.drawImage(activeImage,...card.crop,x,y,w,h);
           if(owned.has(card.id)){ctx.fillStyle=`rgba(${rgb.join(',')},${alpha})`;ctx.fillRect(x,y,w,h);}
           ctx.restore();
-        });
+        }
         sy+=Math.ceil(group.cards.length/cols)*(h+gap);
       }
       const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw new Error('PNG failed');
