@@ -61,7 +61,8 @@
       const active=b.dataset.category===state.category;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));
     });
   }
-  function render() {
+  function render(preserveScroll=false) {
+    const previousY=window.scrollY;
     const cards=filteredCards(),frag=document.createDocumentFragment();
     for(const group of groups(cards)) {
       const heading=document.createElement('h2');heading.className='category-heading';heading.dataset.category=group.id;
@@ -80,12 +81,32 @@
       }
     }
     $('grid').replaceChildren(frag);$('emptyState').hidden=cards.length>0;updateHeader(cards.length);
+    if(preserveScroll) window.scrollTo({top:previousY,behavior:'instant'});
+  }
+  // Keep the existing card nodes and loaded images when changing ownership.
+  function refreshOwnership(changedId) {
+    const cards=filteredCards(),grid=$('grid');
+    if(state.filterMode!=='all' && changedId===undefined) { render(true); return; }
+    if(state.filterMode!=='all' && cards.some(card=>card.id===changedId)) { render(true); return; }
+    for(const btn of grid.querySelectorAll('.card')) {
+      const id=Number(btn.dataset.id),card=byId.get(id),owned=state.owned.has(id);
+      if(state.filterMode!=='all' && id===changedId) { btn.remove(); continue; }
+      btn.classList.toggle('owned',owned);
+      btn.setAttribute('aria-label',`${card.name} · ${card.variant} · ${owned?'보유':'미보유'}`);
+      btn.setAttribute('aria-pressed',String(owned));
+    }
+    for(const heading of grid.querySelectorAll('.category-heading')) {
+      const all=CARDS.filter(card=>card.category===heading.dataset.category);
+      if(!cards.some(card=>card.category===heading.dataset.category)) { heading.remove(); continue; }
+      heading.querySelector('span').textContent=`보유 ${all.filter(card=>state.owned.has(card.id)).length} / ${all.length}`;
+    }
+    $('emptyState').hidden=cards.length>0;updateHeader(cards.length);
   }
   function toggle(id) {
     if(!byId.has(id))return;
     const wasOwned=state.owned.has(id);
     if(wasOwned)state.owned.delete(id);else state.owned.add(id);
-    state.history.push({id,wasOwned});save();render();
+    state.history.push({id,wasOwned});save();refreshOwnership(id);
   }
   $('grid').addEventListener('click',e=>{const card=e.target.closest('.card');if(card)toggle(Number(card.dataset.id));});
   $('ownershipFilter').addEventListener('change',e=>{state.filterMode=e.target.value;render();window.scrollTo({top:0,behavior:'smooth'});});
@@ -94,10 +115,10 @@
   $('undoBtn').addEventListener('click',()=>{
     const last=state.history.pop();if(!last)return;
     if(last.all)state.owned=new Set(last.all);else if(last.wasOwned)state.owned.add(last.id);else state.owned.delete(last.id);
-    save();render();
+    save();refreshOwnership(last.all?undefined:last.id);
   });
   $('resetBtn').addEventListener('click',()=>$('confirmDialog').showModal());
-  $('confirmReset').addEventListener('click',()=>{state.history.push({all:[...state.owned]});state.owned.clear();save();render();});
+  $('confirmReset').addEventListener('click',()=>{state.history.push({all:[...state.owned]});state.owned.clear();save();refreshOwnership();});
   $('menuBtn').addEventListener('click',e=>{e.stopPropagation();$('settingsPopup').hidden=!$('settingsPopup').hidden;});
   $('settingsPopup').addEventListener('click',e=>e.stopPropagation());
   document.addEventListener('click',()=>$('settingsPopup').hidden=true);

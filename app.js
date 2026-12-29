@@ -56,28 +56,44 @@
     if (state.query) parts.push(`검색 결과 ${visibleCount}개`);
     status.textContent=parts.join(' · '); status.hidden=!parts.length;
   }
-  function render() {
-    const cards=filteredCards(); grid.replaceChildren();
+  function render(preserveScroll=false) {
+    const previousY=window.scrollY;
+    const cards=filteredCards();
     const frag=document.createDocumentFragment();
     cards.forEach(card => {
       const btn=document.createElement('button');
       btn.type='button'; btn.className='card'+(state.owned.has(card.id)?' owned':'');
-      btn.dataset.id=card.id; btn.setAttribute('aria-label', `${card.name} ${state.owned.has(card.id)?'보유':'미보유'}`);
+      btn.dataset.id=card.id; btn.setAttribute('aria-label', `${card.name} ${state.owned.has(card.id)?'보유':'미보유'}`); btn.setAttribute('aria-pressed',String(state.owned.has(card.id)));
       const img=document.createElement('img'); img.src=card.image; img.alt=card.name; img.loading='lazy'; img.draggable=false;
       btn.appendChild(img); frag.appendChild(btn);
     });
-    grid.appendChild(frag); $('emptyState').hidden=cards.length>0; updateHeader(cards.length);
+    grid.replaceChildren(frag); $('emptyState').hidden=cards.length>0; updateHeader(cards.length);
+    if(preserveScroll) window.scrollTo({top:previousY,behavior:'instant'});
+  }
+  // Keep the existing card nodes and loaded images when changing ownership.
+  function refreshOwnership(changedId) {
+    const cards=filteredCards();
+    if(state.filterMode!=='all' && changedId===undefined) { render(true); return; }
+    if(state.filterMode!=='all' && cards.some(card=>card.id===changedId)) { render(true); return; }
+    for(const btn of grid.querySelectorAll('.card')) {
+      const id=Number(btn.dataset.id), owned=state.owned.has(id);
+      if(state.filterMode!=='all' && id===changedId) { btn.remove(); continue; }
+      btn.classList.toggle('owned',owned);
+      btn.setAttribute('aria-label',`${CARDS[id].name} ${owned?'보유':'미보유'}`);
+      btn.setAttribute('aria-pressed',String(owned));
+    }
+    $('emptyState').hidden=cards.length>0;updateHeader(cards.length);
   }
   function toggle(id) {
     const wasOwned=state.owned.has(id); wasOwned?state.owned.delete(id):state.owned.add(id);
-    state.history.push({id,wasOwned}); save(); render();
+    state.history.push({id,wasOwned}); save(); refreshOwnership(id);
   }
   grid.addEventListener('click', e => { const card=e.target.closest('.card'); if(card) toggle(Number(card.dataset.id)); });
   $('ownershipFilter').addEventListener('change',e=>{state.filterMode=e.target.value;render();window.scrollTo({top:0,behavior:'smooth'});});
   $('searchInput').addEventListener('input',e=>{state.query=e.target.value;render();});
-  $('undoBtn').addEventListener('click',()=>{const last=state.history.pop();if(!last)return;last.wasOwned?state.owned.add(last.id):state.owned.delete(last.id);save();render();});
+  $('undoBtn').addEventListener('click',()=>{const last=state.history.pop();if(!last)return;last.wasOwned?state.owned.add(last.id):state.owned.delete(last.id);save();refreshOwnership(last.id);});
   $('resetBtn').addEventListener('click',()=>$('confirmDialog').showModal());
-  $('confirmReset').addEventListener('click',()=>{state.history.push(...[...state.owned].map(id=>({id,wasOwned:true})));state.owned.clear();save();render();});
+  $('confirmReset').addEventListener('click',()=>{state.history.push(...[...state.owned].map(id=>({id,wasOwned:true})));state.owned.clear();save();refreshOwnership();});
   $('menuBtn').addEventListener('click',(e)=>{
     e.stopPropagation();
     const popup = $('settingsPopup');
