@@ -157,10 +157,10 @@
       image.onload=()=>finish();image.onerror=()=>finish(new Error('Image failed: '+src));image.src=src;
     });
   }
-  function pngBlob(canvas) {
+  function jpgBlob(canvas) {
     return new Promise((resolve,reject)=>{
-      const timer=setTimeout(()=>reject(new Error('PNG encoding timed out')),30000);
-      try{canvas.toBlob(blob=>{clearTimeout(timer);blob?resolve(blob):reject(new Error('PNG failed'));},'image/png');}
+      const timer=setTimeout(()=>reject(new Error('JPG encoding timed out')),30000);
+      try{canvas.toBlob(blob=>{clearTimeout(timer);blob && blob.type === 'image/jpeg'?resolve(blob):reject(new Error('JPG failed'));},'image/jpeg',0.96);}
       catch(error){clearTimeout(timer);reject(error);}
     });
   }
@@ -233,9 +233,9 @@
       await Promise.all(Array.from({length:Math.min(4,queue.length)},()=>worker()));
       if(failure)throw failure;
       if(drawn!==cards.length)throw new Error('Incomplete export');
-      button.textContent='PNG 파일 생성 중...';
-      const blob=await pngBlob(canvas);
-      download(blob,`legendary-dex-${variant}-${filterMode}-${date()}.png`);
+      button.textContent='JPG 파일 생성 중...';
+      const blob=await jpgBlob(canvas);
+      download(blob,`legendary-dex-${variant}-${filterMode}-${date()}.jpg`);
       if(fallbacks)console.info('Export used preview fallback for '+fallbacks+' atlas files');
     }catch(err){console.error(err);alert('현재 목록 이미지를 저장하지 못했습니다. 새로고침 후 다시 시도해 주세요.');}
     finally{button.disabled=false;button.textContent=oldText;}

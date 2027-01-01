@@ -216,17 +216,26 @@
         ctx.restore();
       }
 
-      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-      if (!blob) throw new Error('PNG 생성 실패');
+      button.textContent = 'JPG 파일 생성 중...';
+      const blob = await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('JPG 생성 시간 초과')), 30000);
+        try {
+          canvas.toBlob(result => {
+            clearTimeout(timer);
+            if (!result || result.type !== 'image/jpeg') reject(new Error('JPG 생성 실패'));
+            else resolve(result);
+          }, 'image/jpeg', 0.96);
+        } catch (error) { clearTimeout(timer); reject(error); }
+      });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       const mode = filterMode === 'all' && query ? 'search' : filterMode;
       a.href = url;
-      a.download = `pikachu-shiny-dex-${mode}-${new Date().toISOString().slice(0,10)}.png`;
+      a.download = `pikachu-shiny-dex-${mode}-${new Date().toISOString().slice(0,10)}.jpg`;
       document.body.appendChild(a);
       a.click();
       a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
     } catch (err) {
       console.error(err);
       alert('현재 목록 이미지를 저장하지 못했습니다. 새로고침 후 다시 시도해 주세요.');
